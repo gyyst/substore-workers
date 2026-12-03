@@ -190,16 +190,54 @@ function jsonToHandle(context, value) {
 }
 
 /**
+ * Collect the properties to bridge for an object: own properties plus
+ * prototype methods, excluding Object.prototype, `constructor` and private
+ * (`_`-prefixed) members. Class instances such as the OpenAPI app keep their
+ * methods on the prototype, so an own-keys walk alone would hide `read`,
+ * `write`, `notify` and friends from scripts.
+ */
+function collectBridgeKeys(value) {
+    var keys = [];
+    var seen = Object.create(null);
+    var obj = value;
+    while (obj && obj !== Object.prototype) {
+        var names;
+        try {
+            names = Object.getOwnPropertyNames(obj);
+        } catch (e) {
+            break;
+        }
+        for (var i = 0; i < names.length; i++) {
+            var name = names[i];
+            if (seen[name]) continue;
+            seen[name] = true;
+            if (name === 'constructor' || name.charAt(0) === '_') continue;
+            keys.push(name);
+        }
+        try {
+            obj = Object.getPrototypeOf(obj);
+        } catch (e) {
+            break;
+        }
+    }
+    return keys;
+}
+
+/**
  * Convert a host value into a QuickJS handle.
  *
  *  - function      -> host function handle (JSON.stringify would drop it)
- *  - plain data    -> JSON round trip
- *  - object        -> QuickJS object with each own enumerable property bridged
- *                     (functions as host functions), up to MAX_BRIDGE_DEPTH
+ *  - array / plain data -> JSON round trip (keeps the array shape)
+ *  - object        -> QuickJS object with each own and prototype property
+ *                     bridged (functions as host functions), up to
+ *                     MAX_BRIDGE_DEPTH
+ *
+ * `receiver` is the object the function belongs to; methods are invoked with
+ * it as `this`, so class instances keep working.
  *
  * The returned handle is owned by the caller.
  */
-function toQuickJSHostValue(context, name, value, depth) {
+function toQuickJSHostValue(context, name, value, depth, receiver) {
     if (value === undefined) return null;
     var type = typeof value;
 
@@ -215,7 +253,7 @@ function toQuickJSHostValue(context, name, value, depth) {
             }
             var result;
             try {
-                result = value.apply(null, hostArgs);
+                result = value.apply(receiver, hostArgs);
             } catch (e) {
                 throw new Error(e && e.message ? e.message : String(e));
             }
@@ -245,7 +283,8 @@ function toQuickJSHostValue(context, name, value, depth) {
             if (fv === undefined) continue;
             var fh = null;
             try {
-                fh = toQuickJSHostValue(context, fk, fv, depth + 1);
+                // Static members are called with the function as `this`.
+                fh = toQuickJSHostValue(context, fk, fv, depth + 1, value);
             } catch (e) {
                 fh = null;
             }
@@ -256,6 +295,9 @@ function toQuickJSHostValue(context, name, value, depth) {
         }
         return fnHandle;
     }
+
+    // Arrays are data: keep them arrays rather than objects with numeric keys.
+    if (Array.isArray(value)) return jsonToHandle(context, value);
 
     if (value === null || type !== 'object') {
         return jsonToHandle(context, value);
@@ -273,15 +315,9 @@ function toQuickJSHostValue(context, name, value, depth) {
     }
 
     var obj = context.newObject();
-    var keys;
-    try {
-        keys = Object.keys(value);
-    } catch (e) {
-        keys = [];
-    }
+    var keys = collectBridgeKeys(value);
     for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
-        if (key.charAt(0) === '_') continue;
         var child;
         try {
             child = value[key];
@@ -293,7 +329,7 @@ function toQuickJSHostValue(context, name, value, depth) {
         if (childType === 'symbol' || childType === 'bigint') continue;
         var handle = null;
         try {
-            handle = toQuickJSHostValue(context, key, child, depth + 1);
+            handle = toQuickJSHostValue(context, key, child, depth + 1, value);
         } catch (e) {
             handle = null;
         }
@@ -349,7 +385,8 @@ async function executeInSandbox(script, name, api) {
         if (fnType !== 'function') {
             var actualValue = context.dump(fnHandle);
             fnHandle.dispose();
-            context.dispose();
+            // The catch below disposes the context; disposing here as well
+            // would double-free and mask the real error with "Lifetime not alive".
             throw new Error(
                 '\'' + name + '\' is not a function (got ' + fnType +
                 (actualValue !== undefined ? ': ' + JSON.stringify(actualValue).slice(0, 200) : '') + ')'

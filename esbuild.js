@@ -330,10 +330,10 @@ const nodeStubPlugin = {
 
 !(async () => {
     console.log('Building Sub-Store Workers...');
-    ensureUpstream();
-    // A failed build must not leave a previous bundle behind: a stale dist/
-    // can be deployed as if it were current.
+    // Clear dist/ first: even a failure while fetching upstream must not leave
+    // a previous bundle behind, which could be deployed as if it were current.
     fs.rmSync(path.join(__dirname, 'dist'), { recursive: true, force: true });
+    ensureUpstream();
     console.log(`Workers source: ${WORKERS_SRC}`);
     console.log(`Original source: ${ORIGINAL_SRC}`);
 

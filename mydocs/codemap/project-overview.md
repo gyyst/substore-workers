@@ -38,7 +38,7 @@
 | `src/core/app.js` | 单例 `$` 导出（`new OpenAPI('sub-store')`） |
 | `src/utils/env.js` | 环境检测变量，`backend = 'Workers'`，`isWorker = true` |
 | `src/restful/miscs.js` | 工具 API：`/api/utils/env`（暴露 `SUB_STORE_*` 给前端）、`/api/utils/worker-status`（KV/鉴权/能力诊断）、Gist 备份/还原、存储管理、刷新 |
-| `src/restful/token.js` | Token 签发/删除（Workers 版，替换上游 JWT 方案为 nanoid） |
+| `src/restful/token.js` | **已移除**：直接使用上游 v2.44.37 版本（其自身已支持非 Node 环境） |
 | `src/vendor/quickjs-executor.js` | **QuickJS 脚本沙箱**：替代上游 `new Function()` 执行用户脚本（Script Operator/Filter），支持 func / nodeFunc / content 三种模式，详见 4.4 |
 
 ### 3.2 构建层
@@ -124,7 +124,7 @@ esbuild.js
 上游用 `new Function()` 动态执行用户脚本，Workers 禁止运行时代码生成，改用 QuickJS WASM 沙箱（`src/vendor/quickjs-executor.js`）。按输入类型分三种模式：
 
 ```
-createScriptFunction(script, name)
+createScriptFunction(script, name, $arguments, $options, helpers)
   ├─ func 模式：IIFE 包裹脚本 → 返回 function operator/filter → 调用
   ├─ 失败且输入是节点数组 → nodeFunc 模式：快捷脚本逐 $server 遍历
   └─ 失败且输入含 $content/$files（文件/覆写场景） → content 模式：

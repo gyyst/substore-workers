@@ -230,6 +230,7 @@ export function ENV() {
         isLanceX,
         isGUIforCores,
         isWorker,
+        isSubsCheckPro: false,
     };
 }
 
