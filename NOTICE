@@ -1,0 +1,16 @@
+Sub-Store Workers
+=================
+
+This project is a Cloudflare Workers port of Sub-Store.
+
+- Sub-Store: https://github.com/sub-store-org/Sub-Store
+  Copyright (c) Peng-YM and the Sub-Store contributors.
+  Licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+
+- Workers port: https://github.com/yugecn/substore-workers
+  (formerly Yu9191/sub-store-workers) and its contributors,
+  including the QuickJS WASM Script Operator adaptation by 0xPoker.
+
+This project, including the Workers overlay in src/, is distributed under
+AGPL-3.0. Upstream Sub-Store source is not vendored into this repository; the
+build fetches the pinned commit from .upstream-sha.

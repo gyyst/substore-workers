@@ -1,0 +1,12 @@
+node_modules/
+dist/
+pages-dist/_worker.js
+.wrangler/
+.dev.vars
+wrangler.toml
+
+# Local agent tooling (not part of the published project)
+.trellis/
+.claude/
+AGENTS.md
+.gitattributes

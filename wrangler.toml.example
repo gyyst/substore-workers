@@ -1,0 +1,25 @@
+name = "sub-store"
+main = "dist/worker.js"
+compatibility_date = "2025-11-17"
+compatibility_flags = ["nodejs_compat"]
+
+# 创建：npx wrangler kv namespace create SUB_STORE_DATA
+[[kv_namespaces]]
+binding = "SUB_STORE_DATA"
+id = "你的KV命名空间ID"
+
+# 仅当替换一个已存在、且带有 Durable Objects 的 Worker 时需要。
+# 删除迁移不可逆：会删除这些类的全部数据。全新部署请删除本段。
+[[migrations]]
+tag = "v2"
+deleted_classes = ["IndexDO", "UserDO"]
+
+[triggers]
+crons = ["55 15 * * *"]
+
+[vars]
+# 管理接口的路径前缀是 Worker Secret，不要写在这里：
+#   npm run rotate-secret:sh -n sub-store
+# SUB_STORE_PUSH_SERVICE = "https://api.day.app/你的BarkKey/[推送标题]/[推送内容]"
+SCRIPT_ENGINE = "quickjs"
+SUB_STORE_BACKEND_CUSTOM_NAME = "Workers"
