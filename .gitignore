@@ -11,3 +11,5 @@ wrangler.toml
 AGENTS.md
 .gitattributes
 wrangler.local.toml
+.agents
+.pi
