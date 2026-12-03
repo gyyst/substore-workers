@@ -10,3 +10,4 @@ wrangler.toml
 .claude/
 AGENTS.md
 .gitattributes
+wrangler.local.toml
